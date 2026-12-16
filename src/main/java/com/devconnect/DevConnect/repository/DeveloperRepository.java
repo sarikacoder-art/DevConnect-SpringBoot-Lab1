@@ -36,9 +36,14 @@ public interface DeveloperRepository extends JpaRepository<Developer, Long> {
     Optional<Developer> findByEmail(String email);
 
     /**
+     * Derived query: SELECT * FROM developers WHERE phone_number = ?
+     */
+    Optional<Developer> findByPhoneNumber(String phoneNumber);
+
+    /**
     * SELECT COUNT(*) FROM developers WHERE email = ? OR phone_number = ?
      */
-    public boolean existsByEmailOrPhoneNumber(String email, String phoneNumber);
+    boolean existsByEmailOrPhoneNumber(String email, String phoneNumber);
 
 
     /**
@@ -51,8 +56,8 @@ public interface DeveloperRepository extends JpaRepository<Developer, Long> {
      *   - Joins on the skills collection
      *   - Filters where skill name matches (case insensitive)
      */
-    @Query("SELECT DISTINCT d FROM Developer d JOIN d.skills s WHERE LOWER(s) = LOWER(:skillName)")
-    public List<Developer> getDeveloperBySkill(@Param("skillName") String skill);
+    @Query("SELECT DISTINCT d FROM Developer d JOIN d.skills s WHERE LOWER(s.name) = LOWER(:skillName)")
+    List<Developer> findBySkillName(@Param("skillName") String skillName);
 
     /**
      * Native SQL query (using actual table/column names, not entity names).
