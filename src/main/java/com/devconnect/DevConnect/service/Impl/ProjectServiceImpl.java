@@ -11,9 +11,14 @@ import com.devconnect.DevConnect.repository.DeveloperRepository;
 import com.devconnect.DevConnect.repository.ProjectRepository;
 import com.devconnect.DevConnect.repository.SkillRepository;
 import com.devconnect.DevConnect.service.ProjectService;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -26,8 +31,8 @@ public class ProjectServiceImpl implements ProjectService {
     private final SkillRepository skillRepository;
 
     public ProjectServiceImpl(ProjectRepository projectRepository,
-                              DeveloperRepository developerRepository,
-                              SkillRepository skillRepository) {
+            DeveloperRepository developerRepository,
+            SkillRepository skillRepository) {
         this.projectRepository = projectRepository;
         this.developerRepository = developerRepository;
         this.skillRepository = skillRepository;
@@ -57,12 +62,25 @@ public class ProjectServiceImpl implements ProjectService {
 
     @Override
     public List<ProjectResponseDTO> getProjectsByDeveloperId(Long id) {
-        // Check if developer exists first
         if (!developerRepository.existsById(id)) {
-            return List.of();
+            return null;
         }
-        // Return projects owned by the developer
-        return projectRepository.findByOwnerDeveloperId(id)
+
+        Map<Long, Project> projects = new LinkedHashMap<>();
+
+        List<Project> ownedProjects = projectRepository.findByOwnerDeveloperId(id);
+
+        List<Project> memberProjects = projectRepository.findByMemberDeveloperId(id);
+
+        for (Project project : ownedProjects) {
+            projects.put(project.getProjectId(), project);
+        }
+
+        for (Project project : memberProjects) {
+            projects.putIfAbsent(project.getProjectId(), project);
+        }
+
+        return projects.values()
                 .stream()
                 .map(ProjectResponseDTO::from)
                 .collect(Collectors.toList());
@@ -70,13 +88,10 @@ public class ProjectServiceImpl implements ProjectService {
 
     @Override
     public ProjectResponseDTO createProject(CreateProjectRequestDTO createProjectRequestDTO) {
-        // Verify owner exists
-        Developer owner = developerRepository.findById(createProjectRequestDTO.getOwnerId())
-                .orElse(null);
 
-        if (owner == null) {
-            return null; // Owner not found
-        }
+        Developer owner = developerRepository.findById(createProjectRequestDTO.getOwnerId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Developer not found"));
 
         Project newProject = new Project();
         newProject.setProjectTitle(createProjectRequestDTO.getProjectTitle());
@@ -84,9 +99,17 @@ public class ProjectServiceImpl implements ProjectService {
         newProject.setGithubUrl(createProjectRequestDTO.getGithubUrl());
         newProject.setOwner(owner);
 
-        // Handle tech stack skills
-        if (createProjectRequestDTO.getTechStackSkillIds() != null && !createProjectRequestDTO.getTechStackSkillIds().isEmpty()) {
-            List<Skill> skills = skillRepository.findAllById(createProjectRequestDTO.getTechStackSkillIds());
+        if (createProjectRequestDTO.getTechStackSkillIds() != null
+                && !createProjectRequestDTO.getTechStackSkillIds().isEmpty()) {
+
+            List<Skill> skills = skillRepository.findAllById(
+                    createProjectRequestDTO.getTechStackSkillIds());
+
+            if (skills.size() != createProjectRequestDTO.getTechStackSkillIds().stream().distinct().count()) {
+                throw new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "One or more skills not found");
+            }
+
             newProject.setTechStack(skills);
         }
 
@@ -111,11 +134,16 @@ public class ProjectServiceImpl implements ProjectService {
 
         // Update tech stack - replace entirely
         if (updateProjectRequestDTO.getTechStackSkillIds() != null) {
-            existingProject.getTechStack().clear();
-            if (!updateProjectRequestDTO.getTechStackSkillIds().isEmpty()) {
-                List<Skill> skills = skillRepository.findAllById(updateProjectRequestDTO.getTechStackSkillIds());
-                existingProject.setTechStack(skills);
+
+            List<Skill> skills = skillRepository.findAllById(
+                    updateProjectRequestDTO.getTechStackSkillIds());
+
+            if (skills.size() != updateProjectRequestDTO.getTechStackSkillIds().stream().distinct().count()) {
+                throw new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "One or more skills not found");
             }
+
+            existingProject.setTechStack(skills);
         }
 
         Project savedProject = projectRepository.save(existingProject);
@@ -145,11 +173,16 @@ public class ProjectServiceImpl implements ProjectService {
 
         // Handle tech stack - if provided, replace entirely
         if (patchProjectRequestDTO.getTechStackSkillIds() != null) {
-            existingProject.getTechStack().clear();
-            if (!patchProjectRequestDTO.getTechStackSkillIds().isEmpty()) {
-                List<Skill> skills = skillRepository.findAllById(patchProjectRequestDTO.getTechStackSkillIds());
-                existingProject.setTechStack(skills);
+
+            List<Skill> skills = skillRepository.findAllById(
+                    patchProjectRequestDTO.getTechStackSkillIds());
+
+            if (skills.size() != patchProjectRequestDTO.getTechStackSkillIds().stream().distinct().count()) {
+                throw new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "One or more skills not found");
             }
+
+            existingProject.setTechStack(skills);
         }
 
         Project savedProject = projectRepository.save(existingProject);

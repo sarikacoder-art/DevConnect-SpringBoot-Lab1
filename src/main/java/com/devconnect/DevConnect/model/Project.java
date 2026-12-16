@@ -22,11 +22,7 @@ public class Project {
     private String description;
 
     @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(
-            name = "project_tech_stack",
-            joinColumns = @JoinColumn(name = "project_id"),
-            inverseJoinColumns = @JoinColumn(name = "skill_id")
-    )
+    @JoinTable(name = "project_tech_stack", joinColumns = @JoinColumn(name = "project_id"), inverseJoinColumns = @JoinColumn(name = "skill_id"))
     private List<Skill> techStack;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -48,8 +44,8 @@ public class Project {
         this.createdAt = LocalDateTime.now();
     }
 
-
-    public Project() {}
+    public Project() {
+    }
 
     public Long getProjectId() {
         return projectId;
@@ -80,11 +76,9 @@ public class Project {
     }
 
     public void setTechStack(List<Skill> techStack) {
-        if(this.techStack == null){
-            this.techStack = new ArrayList<>();
-        }
-
-        this.techStack.addAll(techStack);
+        this.techStack = techStack == null
+                ? new ArrayList<>()
+                : new ArrayList<>(techStack);
     }
 
     public Developer getOwner() {
@@ -108,11 +102,11 @@ public class Project {
     }
 
     public void addMembers(List<ProjectMember> members) {
-        if(members == null || members.isEmpty()){
+        if (members == null || members.isEmpty()) {
             return;
         }
 
-        if(this.members == null){
+        if (this.members == null) {
             this.members = new ArrayList<>();
         }
         this.members.addAll(members);

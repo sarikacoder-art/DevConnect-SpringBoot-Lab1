@@ -5,25 +5,19 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(
-        name = "project_members",
-        uniqueConstraints = @UniqueConstraint(
-                columnNames = {"developer_id", "project_id"},
-                name = "developer_project_uc"
-        )
-)
+@Table(name = "project_members", uniqueConstraints = @UniqueConstraint(columnNames = { "developer_id",
+        "project_id" }, name = "developer_project_uc"))
 public class ProjectMember {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToMany(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "developer_id", nullable = false)
     private Developer developer;
 
-
-    @ManyToMany(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "project_id", nullable = false)
     private Project project;
 
@@ -39,7 +33,8 @@ public class ProjectMember {
         this.joinedAt = LocalDateTime.now();
     }
 
-    public ProjectMember() {}
+    public ProjectMember() {
+    }
 
     public ProjectMember(Developer developer, Project project, ProjectMemberRole role) {
         this.developer = developer;

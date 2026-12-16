@@ -27,10 +27,6 @@ public class DeveloperController {
     public ResponseEntity<List<DeveloperResponseDTO>> getDevelopers() {
         List<DeveloperResponseDTO> allDevelopers = developerService.getAllDevelopers();
 
-        if (allDevelopers == null || allDevelopers.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
         return ResponseEntity.ok(allDevelopers);
     }
 
@@ -52,9 +48,6 @@ public class DeveloperController {
             @RequestParam(defaultValue = "10") int count) {
 
         List<DeveloperResponseDTO> developers = developerService.getDevelopersBySkill(skill);
-        if (developers == null || developers.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
 
         return ResponseEntity.ok(developers);
     }

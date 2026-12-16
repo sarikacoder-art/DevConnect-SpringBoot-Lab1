@@ -63,8 +63,6 @@ public interface DeveloperRepository extends JpaRepository<Developer, Long> {
      * Native SQL query (using actual table/column names, not entity names).
      * Use when JPQL can't express what you need.
      */
-    @Query(value = "SELECT COUNT(*) FROM developers WHERE email = :email AND " +
-            "phone_number = :phoneNumber", nativeQuery = true)
-    Optional<Developer> findByEmailAndPhoneNumber(String email, String phoneNumber);
+    boolean existsByEmailAndPhoneNumber(String email, String phoneNumber);
 
 }

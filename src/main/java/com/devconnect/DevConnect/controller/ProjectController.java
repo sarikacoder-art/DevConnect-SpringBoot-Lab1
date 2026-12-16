@@ -27,9 +27,6 @@ public class ProjectController {
     public ResponseEntity<List<ProjectResponseDTO>> getAllProjects() {
         List<ProjectResponseDTO> projects = projectService.getAllProjects();
 
-        if (projects == null || projects.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
 
         return ResponseEntity.ok(projects);
     }
@@ -49,9 +46,6 @@ public class ProjectController {
     public ResponseEntity<List<ProjectResponseDTO>> getProjectsBySkill(@RequestParam String skill) {
         List<ProjectResponseDTO> projects = projectService.getProjectsBySkill(skill);
 
-        if (projects == null || projects.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
 
         return ResponseEntity.ok(projects);
     }
@@ -60,15 +54,15 @@ public class ProjectController {
     public ResponseEntity<List<ProjectResponseDTO>> getProjectsByDeveloperId(@PathVariable Long id) {
         List<ProjectResponseDTO> projects = projectService.getProjectsByDeveloperId(id);
 
-        if (projects == null || projects.isEmpty()) {
+        if (projects == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
-
         return ResponseEntity.ok(projects);
     }
 
     @PostMapping
-    public ResponseEntity<ProjectResponseDTO> createProject(@Valid @RequestBody CreateProjectRequestDTO createProjectRequestDTO) {
+    public ResponseEntity<ProjectResponseDTO> createProject(
+            @Valid @RequestBody CreateProjectRequestDTO createProjectRequestDTO) {
         ProjectResponseDTO newProject = projectService.createProject(createProjectRequestDTO);
 
         if (newProject == null) {
@@ -79,7 +73,8 @@ public class ProjectController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ProjectResponseDTO> replaceProject(@PathVariable Long id, @Valid @RequestBody UpdateProjectRequestDTO updateProjectRequestDTO) {
+    public ResponseEntity<ProjectResponseDTO> replaceProject(@PathVariable Long id,
+            @Valid @RequestBody UpdateProjectRequestDTO updateProjectRequestDTO) {
         ProjectResponseDTO updatedProject = projectService.replaceProject(id, updateProjectRequestDTO);
 
         if (updatedProject == null) {
@@ -91,7 +86,7 @@ public class ProjectController {
 
     @PatchMapping("/{id}")
     public ResponseEntity<ProjectResponseDTO> updateProject(@PathVariable Long id,
-                                                            @Valid @RequestBody PatchProjectRequestDTO patchProjectRequestDTO) {
+            @Valid @RequestBody PatchProjectRequestDTO patchProjectRequestDTO) {
         ProjectResponseDTO updatedProject = projectService.updateProject(id, patchProjectRequestDTO);
 
         if (updatedProject == null) {

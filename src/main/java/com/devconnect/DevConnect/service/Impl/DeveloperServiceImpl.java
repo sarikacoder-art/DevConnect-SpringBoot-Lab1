@@ -1,3 +1,4 @@
+
 package com.devconnect.DevConnect.service.Impl;
 
 import com.devconnect.DevConnect.dto.developer.CreateDeveloperRequestDTO;
@@ -9,8 +10,11 @@ import com.devconnect.DevConnect.model.Skill;
 import com.devconnect.DevConnect.repository.DeveloperRepository;
 import com.devconnect.DevConnect.repository.SkillRepository;
 import com.devconnect.DevConnect.service.DeveloperService;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Optional;
@@ -22,7 +26,9 @@ public class DeveloperServiceImpl implements DeveloperService {
     private final DeveloperRepository developerRepository;
     private final SkillRepository skillRepository;
 
-    public DeveloperServiceImpl(DeveloperRepository developerRepository, SkillRepository skillRepository) {
+    public DeveloperServiceImpl(
+            DeveloperRepository developerRepository,
+            SkillRepository skillRepository) {
         this.developerRepository = developerRepository;
         this.skillRepository = skillRepository;
     }
@@ -49,12 +55,18 @@ public class DeveloperServiceImpl implements DeveloperService {
                 .collect(Collectors.toList());
     }
 
+    // CREATE DEVELOPER
     @Override
-    public DeveloperResponseDTO createDeveloper(CreateDeveloperRequestDTO createDeveloperRequestDTO) {
+    public DeveloperResponseDTO createDeveloper(
+            CreateDeveloperRequestDTO createDeveloperRequestDTO) {
 
         if (developerRepository.existsByEmailOrPhoneNumber(
-                createDeveloperRequestDTO.getEmail(), createDeveloperRequestDTO.getPhoneNumber())) {
-            return null;
+                createDeveloperRequestDTO.getEmail(),
+                createDeveloperRequestDTO.getPhoneNumber())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Email or phone number already exists");
         }
 
         Developer newDeveloper = new Developer();
@@ -64,11 +76,23 @@ public class DeveloperServiceImpl implements DeveloperService {
         newDeveloper.setBio(createDeveloperRequestDTO.getBio());
         newDeveloper.setLinkedInURL(createDeveloperRequestDTO.getLinkedInUrl());
         newDeveloper.setGitHubURL(createDeveloperRequestDTO.getGithubUrl());
-        newDeveloper.setYearsOfExperience(createDeveloperRequestDTO.getYearsOfExperience());
+        newDeveloper.setYearsOfExperience(
+                createDeveloperRequestDTO.getYearsOfExperience());
 
-        // Handle skills
-        if (createDeveloperRequestDTO.getSkillIds() != null && !createDeveloperRequestDTO.getSkillIds().isEmpty()) {
-            List<Skill> skills = skillRepository.findAllById(createDeveloperRequestDTO.getSkillIds());
+        if (createDeveloperRequestDTO.getSkillIds() != null
+                && !createDeveloperRequestDTO.getSkillIds().isEmpty()) {
+
+            List<Skill> skills = skillRepository.findAllById(
+                    createDeveloperRequestDTO.getSkillIds());
+
+            if (skills.size() != createDeveloperRequestDTO.getSkillIds()
+                    .stream().distinct().count()) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "One or more skills not found");
+            }
+
             newDeveloper.addSkills(skills);
         }
 
@@ -76,9 +100,13 @@ public class DeveloperServiceImpl implements DeveloperService {
         return DeveloperResponseDTO.from(savedDeveloper);
     }
 
+    // FULL UPDATE - PUT
     @Override
     @Transactional
-    public DeveloperResponseDTO updateDeveloper(Long developerId, UpdateDeveloperRequestDTO updateDeveloperRequestDTO) {
+    public DeveloperResponseDTO updateDeveloper(
+            Long developerId,
+            UpdateDeveloperRequestDTO updateDeveloperRequestDTO) {
+
         Developer existingDeveloper = developerRepository.findById(developerId)
                 .orElse(null);
 
@@ -86,43 +114,71 @@ public class DeveloperServiceImpl implements DeveloperService {
             return null;
         }
 
-        // Check for duplicate email (excluding current developer)
-        Optional<Developer> duplicateByEmail = developerRepository.findByEmail(updateDeveloperRequestDTO.getEmail());
-        if (duplicateByEmail.isPresent() && !duplicateByEmail.get().getDeveloperId().equals(developerId)) {
-            return null; // Conflict
+        // Check duplicate email, excluding current developer
+        Optional<Developer> duplicateByEmail =
+                developerRepository.findByEmail(
+                        updateDeveloperRequestDTO.getEmail());
+
+        if (duplicateByEmail.isPresent()
+                && !duplicateByEmail.get().getDeveloperId().equals(developerId)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Email already exists");
         }
 
-        // Check for duplicate phone (excluding current developer)
-        Optional<Developer> duplicateByPhone = developerRepository.findByPhoneNumber(updateDeveloperRequestDTO.getPhoneNumber());
-        if (duplicateByPhone.isPresent() && !duplicateByPhone.get().getDeveloperId().equals(developerId)) {
-            return null; // Conflict
+        // Check duplicate phone, excluding current developer
+        Optional<Developer> duplicateByPhone =
+                developerRepository.findByPhoneNumber(
+                        updateDeveloperRequestDTO.getPhoneNumber());
+
+        if (duplicateByPhone.isPresent()
+                && !duplicateByPhone.get().getDeveloperId().equals(developerId)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Phone number already exists");
         }
 
-        // Update all fields (full update - PUT)
+        // Update all permitted fields
         existingDeveloper.setName(updateDeveloperRequestDTO.getName());
         existingDeveloper.setEmail(updateDeveloperRequestDTO.getEmail());
         existingDeveloper.setPhoneNumber(updateDeveloperRequestDTO.getPhoneNumber());
         existingDeveloper.setBio(updateDeveloperRequestDTO.getBio());
         existingDeveloper.setLinkedInURL(updateDeveloperRequestDTO.getLinkedInUrl());
         existingDeveloper.setGitHubURL(updateDeveloperRequestDTO.getGithubUrl());
-        existingDeveloper.setYearsOfExperience(updateDeveloperRequestDTO.getYearsOfExperience());
+        existingDeveloper.setYearsOfExperience(
+                updateDeveloperRequestDTO.getYearsOfExperience());
 
-        // Update skills - replace entirely
+        // Replace skills if provided
         if (updateDeveloperRequestDTO.getSkillIds() != null) {
-            existingDeveloper.getSkills().clear();
-            if (!updateDeveloperRequestDTO.getSkillIds().isEmpty()) {
-                List<Skill> skills = skillRepository.findAllById(updateDeveloperRequestDTO.getSkillIds());
-                existingDeveloper.addSkills(skills);
+
+            List<Skill> skills = skillRepository.findAllById(
+                    updateDeveloperRequestDTO.getSkillIds());
+
+            if (skills.size() != updateDeveloperRequestDTO.getSkillIds()
+                    .stream().distinct().count()) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "One or more skills not found");
             }
+
+            existingDeveloper.getSkills().clear();
+            existingDeveloper.addSkills(skills);
         }
 
         Developer savedDeveloper = developerRepository.save(existingDeveloper);
         return DeveloperResponseDTO.from(savedDeveloper);
     }
 
+    // PARTIAL UPDATE - PATCH
     @Override
     @Transactional
-    public DeveloperResponseDTO patchDeveloper(Long developerId, PatchDeveloperRequestDTO patchDeveloperRequestDTO) {
+    public DeveloperResponseDTO patchDeveloper(
+            Long developerId,
+            PatchDeveloperRequestDTO patchDeveloperRequestDTO) {
+
         Developer existingDeveloper = developerRepository.findById(developerId)
                 .orElse(null);
 
@@ -130,50 +186,83 @@ public class DeveloperServiceImpl implements DeveloperService {
             return null;
         }
 
-        // Check for duplicate email if email is being changed
-        if (patchDeveloperRequestDTO.getEmail() != null &&
-                !existingDeveloper.getEmail().equals(patchDeveloperRequestDTO.getEmail())) {
-            Optional<Developer> duplicateByEmail = developerRepository.findByEmail(patchDeveloperRequestDTO.getEmail());
-            if (duplicateByEmail.isPresent()) {
-                return null; // Conflict
+        // Update email only if provided
+        if (patchDeveloperRequestDTO.getEmail() != null) {
+
+            Optional<Developer> duplicateByEmail =
+                    developerRepository.findByEmail(
+                            patchDeveloperRequestDTO.getEmail());
+
+            if (duplicateByEmail.isPresent()
+                    && !duplicateByEmail.get().getDeveloperId().equals(developerId)) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Email already exists");
             }
+
             existingDeveloper.setEmail(patchDeveloperRequestDTO.getEmail());
         }
 
-        // Check for duplicate phone if phone is being changed
-        if (patchDeveloperRequestDTO.getPhoneNumber() != null &&
-                !existingDeveloper.getPhoneNumber().equals(patchDeveloperRequestDTO.getPhoneNumber())) {
-            Optional<Developer> duplicateByPhone = developerRepository.findByPhoneNumber(patchDeveloperRequestDTO.getPhoneNumber());
-            if (duplicateByPhone.isPresent()) {
-                return null; // Conflict
+        // Update phone only if provided
+        if (patchDeveloperRequestDTO.getPhoneNumber() != null) {
+
+            Optional<Developer> duplicateByPhone =
+                    developerRepository.findByPhoneNumber(
+                            patchDeveloperRequestDTO.getPhoneNumber());
+
+            if (duplicateByPhone.isPresent()
+                    && !duplicateByPhone.get().getDeveloperId().equals(developerId)) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Phone number already exists");
             }
-            existingDeveloper.setPhoneNumber(patchDeveloperRequestDTO.getPhoneNumber());
+
+            existingDeveloper.setPhoneNumber(
+                    patchDeveloperRequestDTO.getPhoneNumber());
         }
 
-        // Update only non-null fields (partial update - PATCH)
+        // Update other fields only if provided
         if (patchDeveloperRequestDTO.getName() != null) {
             existingDeveloper.setName(patchDeveloperRequestDTO.getName());
         }
+
         if (patchDeveloperRequestDTO.getBio() != null) {
             existingDeveloper.setBio(patchDeveloperRequestDTO.getBio());
         }
+
         if (patchDeveloperRequestDTO.getGithubUrl() != null) {
-            existingDeveloper.setGitHubURL(patchDeveloperRequestDTO.getGithubUrl());
-        }
-        if (patchDeveloperRequestDTO.getLinkedInUrl() != null) {
-            existingDeveloper.setLinkedInURL(patchDeveloperRequestDTO.getLinkedInUrl());
-        }
-        if (patchDeveloperRequestDTO.getYearsOfExperience() != null) {
-            existingDeveloper.setYearsOfExperience(patchDeveloperRequestDTO.getYearsOfExperience());
+            existingDeveloper.setGitHubURL(
+                    patchDeveloperRequestDTO.getGithubUrl());
         }
 
-        // Handle skills - if provided, replace entirely (could also be additive, but spec says replace for PATCH)
+        if (patchDeveloperRequestDTO.getLinkedInUrl() != null) {
+            existingDeveloper.setLinkedInURL(
+                    patchDeveloperRequestDTO.getLinkedInUrl());
+        }
+
+        if (patchDeveloperRequestDTO.getYearsOfExperience() != null) {
+            existingDeveloper.setYearsOfExperience(
+                    patchDeveloperRequestDTO.getYearsOfExperience());
+        }
+
+        // Replace skills only if skillIds is provided
         if (patchDeveloperRequestDTO.getSkillIds() != null) {
-            existingDeveloper.getSkills().clear();
-            if (!patchDeveloperRequestDTO.getSkillIds().isEmpty()) {
-                List<Skill> skills = skillRepository.findAllById(patchDeveloperRequestDTO.getSkillIds());
-                existingDeveloper.addSkills(skills);
+
+            List<Skill> skills = skillRepository.findAllById(
+                    patchDeveloperRequestDTO.getSkillIds());
+
+            if (skills.size() != patchDeveloperRequestDTO.getSkillIds()
+                    .stream().distinct().count()) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "One or more skills not found");
             }
+
+            existingDeveloper.getSkills().clear();
+            existingDeveloper.addSkills(skills);
         }
 
         Developer savedDeveloper = developerRepository.save(existingDeveloper);
